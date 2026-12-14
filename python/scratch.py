@@ -1,16 +1,35 @@
 import numpy as np
-rng=np.random.default_rng()
+import pandas as pd
+import os
 
-def count_new_infections(x):
-    _, num_patches = x.shape
-    total_cases = np.zeros(num_patches)
+cwd = os.getcwd()
+path = os.path.join(cwd, "gates_measles", "data", "wes_afro_sites.csv")
+full_df = pd.read_csv(path)
+df = full_df[full_df["country"]=="Cameroon"]
 
-    for j in range(0,num_patches):
-        daily_cases = x[:,j]
-        total_cases[j] = daily_cases[0] + np.cumsum(np.maximum(np.diff(daily_cases),0))[-1]
+wastewater_sites = ["POINT DE DEVERSEMENT DES EFFLUENTS DE L'HOPITAL GÉNÉRAL DE DOUALA",
+                    "POINT DE DEVERSEMENT DES EFFLUENTS DE L'HOPITAL LAQUINTINIE DE DOUALA",
+                    "POINT DE REJET DES EFFLUENTS DE L'HOPITAL GENARAL DE YAOUNDE",
+                    "POINT DE VERESEMENT DES EFFELUENTS DU CENTRE HOSPITALIER D'ESSOS"]
 
-    return total_cases
+print(df[df["site_name"].isin(wastewater_sites)][["site_name", "site_population", "state"]])
 
-x = np.array([[1,2],[2,1],[3,5],[2,4]])
-print(x)
-print(count_new_infections(x))
+lat = np.radians(df["site_lat"].to_numpy())
+lon = np.radians(df["site_lng"].to_numpy())
+
+dlat = lat[:, None] - lat[None, :]
+dlon = lon[:, None] - lon[None, :]
+
+a = (
+    np.sin(dlat / 2) ** 2
+    + np.cos(lat[:, None]) * np.cos(lat[None, :])
+    * np.sin(dlon / 2) ** 2
+)
+
+# Clip for numerical stability
+a = np.clip(a, 0, 1)
+
+earth_radius_km = 6371.0088
+distance_matrix_km = 2 * earth_radius_km * np.arctan2(
+    np.sqrt(a), np.sqrt(1 - a)
+)
